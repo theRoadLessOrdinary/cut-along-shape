@@ -2,6 +2,8 @@
 
 An Inkscape extension that breaks paths exactly where another shape crosses them. A node is inserted at each exact intersection and the path is split there, so the shape of the path does not change (unlike a boolean operation).
 
+![Cut Along Shape demo](docs/demo.gif)
+
 Menu: **Extensions > Map's Edge Tools > General > Paths > Cut Along Shape** (extension ID `maps_edge.cut_along_shape`). It is also a button on the [Map's Edge Tool Panel](https://github.com/theRoadLessOrdinary/maps-edge-panel).
 
 ## Modes

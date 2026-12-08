@@ -111,9 +111,8 @@ def find_cuts_for_segment(world_seg, shape_csp):
     ts = sorted(t1 for t1, _t2, _pt in merged if 1e-7 < t1 < 1 - 1e-7)
     # also keep near-0/near-1 hits (crossing right at a node) but avoid
     # duplicating a cut that coincides with an existing node
-    for t1, _t2, _pt in merged:
-        if t1 <= 1e-7 or t1 >= 1 - 1e-7:
-            pass  # crossing exactly at an existing node: no new node needed
+    if any(t1 >= 1 - 1e-7 for t1, _t2, _pt in merged):
+        ts.append(1.0)  # crossing exactly at this segment's end node: no new node, but break there
     return ts
 
 
@@ -127,7 +126,7 @@ def rebuild_subpath_with_cuts(local_subpath, cuts_by_seg):
         p0, p1, p2, p3 = segment_points(local_subpath, i)
         cur = (p0, p1, p2, p3)
         t_offset = 0.0
-        for t in cuts_by_seg.get(i, []):
+        for t in [t for t in cuts_by_seg.get(i, []) if t < 1.0]:
             t_local = (t - t_offset) / (1 - t_offset) if (1 - t_offset) > 1e-12 else 0.0
             t_local = min(max(t_local, 0.0), 1.0)
             left, right = bg.split_cubic(*cur, t_local)
@@ -139,6 +138,8 @@ def rebuild_subpath_with_cuts(local_subpath, cuts_by_seg):
         new_nodes[-1][2] = list(cur[1])
         nxt = local_subpath[i + 1]
         new_nodes.append([list(cur[2]), list(nxt[1]), list(nxt[2])])
+        if 1.0 in cuts_by_seg.get(i, []) and i + 1 < len(local_subpath) - 1:
+            break_after.append(len(new_nodes) - 1)
 
     return new_nodes, break_after
 
@@ -274,16 +275,15 @@ class CutAlongShape(EffectExtension):
 
         parent = target_el.getparent()
         index = list(parent).index(target_el)
-        style = target_el.get("style")
         base_id = target_el.get_id()
 
         for n, piece in enumerate(kept_pieces):
             new_el = PathElement()
             new_el.path = make_csp([piece]).to_path()
-            if style is not None:
-                new_el.set("style", style)
-            if target_el.get("transform") is not None:
-                new_el.set("transform", target_el.get("transform"))
+            # Keep every attribute (style, transform, fill="...", Ink/Stitch params) except the geometry and id.
+            for key, value in target_el.attrib.items():
+                if key not in ("d", "id", inkex.addNS("nodetypes", "sodipodi")):
+                    new_el.set(key, value)
             new_el.set_id(f"{base_id}-{n + 1}")
             parent.insert(index, new_el)
             index += 1
